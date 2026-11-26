@@ -56,6 +56,8 @@ The installer will:
 
 Your server is now protected. The cron job checks for updates every 20 minutes (configurable), and actual API calls only happen when your license allows.
 
+> **Installed before 26 November 2026?** Older versions put the API token in the URL. That still works, but the token then shows up in web server logs and in `/var/log/qfeeds_blocklist.log`. Download the current installer and run it again to replace the update script (it asks for your token and settings again). Older entries in that log can still contain the token, so clear it afterwards: `truncate -s 0 /var/log/qfeeds_blocklist.log`.
+
 ---
 
 ## 📖 Overview
@@ -242,6 +244,8 @@ Enter your Q-Feeds API Token:
 ```
 
 Your token from [tip.qfeeds.com](https://tip.qfeeds.com/). The installer refuses to continue if empty.
+
+The token is stored in `/etc/qfeeds/qfeeds_config.conf` (readable by root only) and sent to the API in an `Authorization` header, never in the URL, so it does not end up in web server, proxy or local logs.
 
 #### Feed Type
 

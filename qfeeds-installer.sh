@@ -246,6 +246,13 @@ export PATH=$PATH:/sbin:/usr/sbin
 set -e
 HTTP_USER_AGENT="Q-Feeds_NFtables-IPtables/1.0"
 
+# curl with the API token in an Authorization header. curl reads the header
+# from stdin, so the token is neither in the URL (web server and proxy logs,
+# this script's own log) nor on the command line (visible in ps).
+qfeeds_curl() {
+    printf 'header = "Authorization: Bearer %s"\n' "$API_TOKEN" | curl -K - -A "$HTTP_USER_AGENT" "$@"
+}
+
 # Default log location so early LOG() calls (lock failure, cleanup trap) work
 # before the configuration file is sourced. Overridden by the config if set.
 LOG_FILE="${LOG_FILE:-/var/log/qfeeds_blocklist.log}"
@@ -330,12 +337,12 @@ should_run_now() {
 }
 
 refresh_license_cache() {
-    LICENSES_URL="https://api.qfeeds.com/licenses.php?api_token=${API_TOKEN}"
+    LICENSES_URL="https://api.qfeeds.com/licenses.php"
     LOG "Refreshing license cache from $LICENSES_URL"
 
     local tmp_licenses http_status
     tmp_licenses=$(mktemp /tmp/qfeeds_licenses.XXXXXX)
-    http_status=$(curl -A "$HTTP_USER_AGENT" -s -w "%{http_code}" -m 60 -o "$tmp_licenses" "$LICENSES_URL")
+    http_status=$(qfeeds_curl -s -w "%{http_code}" -m 60 -o "$tmp_licenses" "$LICENSES_URL")
 
     if [ "$http_status" -ne 200 ]; then
         LOG "Warning: licenses.php returned HTTP $http_status, keeping existing cached schedule."
@@ -506,7 +513,7 @@ fetch_feed() {
     local allow_empty="${4:-0}"
     LOG "Fetching $desc..."
     local http_status
-    http_status=$(curl -A "$HTTP_USER_AGENT" -s -w "%{http_code}" -m 300 -o "$outfile" "$url")
+    http_status=$(qfeeds_curl -s -w "%{http_code}" -m 300 -o "$outfile" "$url")
     if [ "$http_status" -ne 200 ]; then
         LOG "Error: Failed to fetch $desc. HTTP $http_status"
         return 1
@@ -529,7 +536,7 @@ fetch_feed() {
 build_feed_url() {
     local ipv6_param="$1"
     local diff_param="$2"
-    local url="https://api.qfeeds.com/api?feed_type=${FEED_TYPE}&api_token=${API_TOKEN}&ipv6=${ipv6_param}"
+    local url="https://api.qfeeds.com/api?feed_type=${FEED_TYPE}&ipv6=${ipv6_param}"
     if [ -n "$LIMIT" ] && [ "$LIMIT" -gt 0 ] 2>/dev/null; then
         url="${url}&limit=${LIMIT}"
     fi
